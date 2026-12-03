@@ -336,9 +336,10 @@ def owner_rate_answer(conversation_id):
         conversation.correction_reason = reason
         conversation.correct_answer = correct_answer
 
-        KnowledgeBase.add_if_missing(
+        KnowledgeBase.upsert_question_answer(
             shop.id,
-            f"Question: {conversation.question}\nAnswer: {correct_answer}"
+            conversation.question,
+            correct_answer
         )
         db.session.commit()
 

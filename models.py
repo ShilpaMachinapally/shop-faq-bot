@@ -56,6 +56,29 @@ class KnowledgeBase(db.Model):
 
         return "\n".join(lines).casefold()
 
+    @staticmethod
+    def _extract_question(content):
+        """Return the normalized question from a single Q/A knowledge entry."""
+        if not content:
+            return None
+
+        question = None
+        answer = None
+        for line in content.splitlines():
+            line = re.sub(r"\s+", " ", line).strip()
+            if re.match(r"^(?:q|question)\s*[:.]\s*", line, flags=re.IGNORECASE):
+                question = re.sub(
+                    r"^(?:q|question)\s*[:.]\s*", "", line, flags=re.IGNORECASE
+                ).strip()
+            elif re.match(r"^(?:a|answer)\s*[:.]\s*", line, flags=re.IGNORECASE):
+                answer = re.sub(
+                    r"^(?:a|answer)\s*[:.]\s*", "", line, flags=re.IGNORECASE
+                ).strip()
+
+        if question and answer:
+            return re.sub(r"\s+", " ", question).strip().casefold()
+        return None
+
     @classmethod
     def add_if_missing(cls, shop_id, content):
         normalized = cls.normalize_content(content)
@@ -65,6 +88,27 @@ class KnowledgeBase(db.Model):
         for entry in cls.query.filter_by(shop_id=shop_id).all():
             if cls.normalize_content(entry.content) == normalized:
                 return None
+
+        knowledge = cls(shop_id=shop_id, content=content)
+        db.session.add(knowledge)
+        return knowledge
+
+    @classmethod
+    def upsert_question_answer(cls, shop_id, question, answer):
+        """Insert or update a single Q/A entry for the same shop question."""
+        question = (question or "").strip()
+        answer = (answer or "").strip()
+        if not question or not answer:
+            return None
+
+        normalized_question = re.sub(r"\s+", " ", question).strip().casefold()
+        content = f"Question: {question}\nAnswer: {answer}"
+
+        for entry in cls.query.filter_by(shop_id=shop_id).all():
+            if cls._extract_question(entry.content) == normalized_question:
+                if cls.normalize_content(entry.content) != cls.normalize_content(content):
+                    entry.content = content
+                return entry
 
         knowledge = cls(shop_id=shop_id, content=content)
         db.session.add(knowledge)
