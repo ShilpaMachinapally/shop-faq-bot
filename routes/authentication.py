@@ -25,8 +25,7 @@ def _safe_next_page(target):
 
 @auth_bp.route("/signup", methods=["GET", "POST"])
 def signup():
-    if current_user.is_authenticated:
-        return redirect(url_for("home", welcome=1))
+    
 
     if request.method == "POST":
         name = request.form.get("name", "").strip()
